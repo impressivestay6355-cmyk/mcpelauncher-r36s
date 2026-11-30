@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.1 — New Java theme on Menù
+
+- New Java Style theme
+- The selection in the modern menu is no longer yellow, but green.
+
 ## v1.8.0 — Settings, languages, skins & new keyboard
 
 - New Settings menu: new theme, language, A/B swap, CPU/GPU/RAM boost, ZRAM

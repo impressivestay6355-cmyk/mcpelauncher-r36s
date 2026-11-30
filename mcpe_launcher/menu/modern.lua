@@ -1,22 +1,41 @@
 local M = {}
 
-local G = love.graphics
+local LG = love.graphics
+local G = setmetatable({}, {__index = LG})
 local Lang = require("lang")
 local T = Lang.t
 local W, H, u
-local fTitle, fBig, fText, fSmall
-local C = {
-    accent = {0.99, 0.78, 0.28},
+local fTitle, fBig, fText, fSmall, fLogo
+local CM = {
+    play   = {0.16, 0.64, 0.32},
+    playInk = {0.03, 0.10, 0.05},
+    accent = {0.16, 0.64, 0.32},
     text   = {0.95, 0.96, 0.97},
     dim    = {0.60, 0.63, 0.68},
     faint  = {0.38, 0.40, 0.45},
-    card   = {0.09, 0.10, 0.13, 0.84},
-    cardHi = {0.19, 0.15, 0.07, 0.94},
-    bar    = {0.03, 0.04, 0.05, 0.88},
+    card   = {0.09, 0.10, 0.13, 0.97},
+    cardHi = {0.06, 0.14, 0.08, 0.98},
+    bar    = {0.03, 0.04, 0.05, 0.96},
     red    = {0.95, 0.35, 0.32},
     a32    = {0.96, 0.56, 0.30},
     a64    = {0.40, 0.86, 0.94},
 }
+local CP = {
+    play   = {0.27, 0.58, 0.17},
+    playInk = {1, 1, 1},
+    accent = {1.0, 1.0, 0.63},
+    text   = {1, 1, 1},
+    dim    = {0.82, 0.82, 0.82},
+    faint  = {0.62, 0.62, 0.62},
+    card   = {0.42, 0.42, 0.42, 1},
+    cardHi = {0.52, 0.52, 0.56, 1},
+    bar    = {0, 0, 0, 0.55},
+    red    = {1.0, 0.36, 0.33},
+    a32    = {1.0, 0.66, 0.36},
+    a64    = {0.50, 0.90, 1.0},
+}
+local C = CM
+local PE = false
 local ACT = {
     {tk = "setup_apk", sk = "act_setup_sub", col = {1.0, 0.8, 0.25}, icon = "setup"},
     {tk = "settings", sk = "act_settings_sub", col = {0.66, 0.73, 0.86}, icon = "gear"},
@@ -42,6 +61,42 @@ local function S(x) return math.floor(x * u + 0.5) end
 
 local function col(c, a) G.setColor(c[1], c[2], c[3], a or c[4] or 1) end
 
+local fCache = {}
+local function fontSz(sz)
+    if not fCache[sz] then fCache[sz] = Lang.font("font_testo.ttf", sz) end
+    return fCache[sz]
+end
+
+local function shadowPrint(s, x, y, ...)
+    local r, g, b, a = LG.getColor()
+    local o = math.max(1, math.floor(LG.getFont():getHeight() / 13))
+    LG.setColor(r * 0.25, g * 0.25, b * 0.25, a)
+    LG.print(s, x + o, y + o, ...)
+    LG.setColor(r, g, b, a)
+    LG.print(s, x, y, ...)
+end
+
+local function shadowPrintf(s, x, y, ...)
+    local r, g, b, a = LG.getColor()
+    local o = math.max(1, math.floor(LG.getFont():getHeight() / 13))
+    LG.setColor(r * 0.25, g * 0.25, b * 0.25, a)
+    LG.printf(s, x + o, y + o, ...)
+    LG.setColor(r, g, b, a)
+    LG.printf(s, x, y, ...)
+end
+
+local function squareRect(m, x, y, w, h)
+    LG.rectangle(m, x, y, w, h)
+end
+
+function M.setStyle(t)
+    PE = t == "java"
+    C = PE and CP or CM
+    rawset(G, "print", PE and shadowPrint or nil)
+    rawset(G, "printf", PE and shadowPrintf or nil)
+    rawset(G, "rectangle", PE and squareRect or nil)
+end
+
 function M.load(w, h)
     W, H = w, h
     u = math.min(W / 640, H / 480)
@@ -49,6 +104,7 @@ function M.load(w, h)
     fBig   = Lang.font("font_testo.ttf", math.max(13, S(18)))
     fText  = Lang.font("font_testo.ttf", math.max(12, S(15)))
     fSmall = Lang.font("font_testo.ttf", math.max(10, S(12)))
+    fLogo  = Lang.font("font_titolo.ttf", math.max(26, S(58)))
 end
 
 local function textMid(font, s, x, y, h)
@@ -78,6 +134,26 @@ local function archChips(x, y, a)
 end
 
 local function card(x, y, w, h, selected, tint, border)
+    if PE then
+        local b = math.max(1, S(2))
+        G.setColor(0, 0, 0, 1)
+        G.rectangle("fill", x, y, w, h)
+        col((tint and tint[1] > 0.3 and tint[2] < 0.2) and {0.55, 0.22, 0.20, 1} or (selected and C.cardHi or C.card))
+        G.rectangle("fill", x + b, y + b, w - 2 * b, h - 2 * b)
+        G.setColor(1, 1, 1, 0.28)
+        G.rectangle("fill", x + b, y + b, w - 2 * b, b)
+        G.rectangle("fill", x + b, y + b, b, h - 2 * b)
+        G.setColor(0, 0, 0, 0.32)
+        G.rectangle("fill", x + b, y + h - 2 * b - b, w - 2 * b, b * 2)
+        if border then
+            col(border)
+            G.rectangle("fill", x, y, w, b)
+            G.rectangle("fill", x, y + h - b, w, b)
+            G.rectangle("fill", x, y, b, h)
+            G.rectangle("fill", x + w - b, y, b, h)
+        end
+        return
+    end
     col(tint or (selected and C.cardHi or C.card))
     G.rectangle("fill", x, y, w, h, S(8), S(8))
     if border then
@@ -133,18 +209,27 @@ local function background(c)
     local iw, ih = c.bg:getWidth(), c.bg:getHeight()
     local sc = math.max(W / iw, H / ih)
     G.draw(c.bg, (W - iw * sc) / 2, (H - ih * sc) / 2, 0, sc, sc)
-    G.setColor(0.03, 0.04, 0.06, 0.74)
+    if PE then G.setColor(0, 0, 0, c.screen == "main" and 0.06 or 0.42) else G.setColor(0.03, 0.04, 0.06, 0.74) end
     G.rectangle("fill", 0, 0, W, H)
 end
 
+local function sidePad()
+    return PE and math.floor(W * 0.1) or S(16)
+end
+
 local function topBar(c, title)
+    if PE then
+        local th = S(48)
+        G.setFont(fTitle)
+        col(C.text)
+        G.print(title, math.floor((W - fTitle:getWidth(title)) / 2), math.floor((th - fTitle:getHeight()) / 2) + S(4))
+        return th
+    end
     local th = S(52)
     col(C.bar)
     G.rectangle("fill", 0, 0, W, th)
     col(C.accent, 0.85)
-    G.rectangle("fill", 0, th - math.max(1, S(2)), math.floor(W * 0.28), math.max(1, S(2)))
-    col(C.faint, 0.5)
-    G.rectangle("fill", math.floor(W * 0.28), th - 1, W, 1)
+    G.rectangle("fill", 0, th - math.max(1, S(2)), W, math.max(1, S(2)))
     local pad = S(16)
     local gs = S(26)
     grass(pad, math.floor((th - gs) / 2), gs)
@@ -213,6 +298,7 @@ local function section(x, y, w, label, right)
 end
 
 function M.stacked(w, h)
+    if PE then return true end
     w, h = w or W, h or H
     return h >= w * 0.85
 end
@@ -220,7 +306,7 @@ end
 local function drawTile(c, a, x, y, w, h, isSel)
     local t = ACT[a]
     if isSel then
-        card(x, y, w, h, true, {t.col[1] * 0.25, t.col[2] * 0.25, t.col[3] * 0.25, 0.94}, t.col)
+        card(x, y, w, h, true, {t.col[1] * 0.25, t.col[2] * 0.25, t.col[3] * 0.25, 0.98}, PE and C.accent or t.col)
     else
         card(x, y, w, h, false)
     end
@@ -249,7 +335,129 @@ local function drawTile(c, a, x, y, w, h, isSel)
     end
 end
 
+local function peButton(c, x, y, w, h, isSel, label, ic, icol)
+    card(x, y, w, h, isSel, nil, isSel and C.accent or nil)
+    G.setFont(fText)
+    local lw = fText:getWidth(label)
+    local is = 0
+    if ic then is = math.floor(h * 0.42) end
+    local tx = math.floor(x + (w - lw - (ic and is + S(8) or 0)) / 2)
+    if ic then
+        icon(ic, tx + is / 2, y + h / 2, is / 2, icol)
+        tx = tx + is + S(8)
+    end
+    col(isSel and C.accent or C.text)
+    G.print(label, tx, math.floor(y + (h - fText:getHeight()) / 2))
+end
+
+local function drawMainPE(c)
+    local focusList = c.focusCol == "list" and #c.versions > 0
+    local hints
+    if focusList then
+        hints = {{"OK", T("hint_play")}, {"X", T("hint_delete")}, {"dpad", T("hint_move")}, {"BACK", T("hint_exit")}}
+    else
+        hints = {{"OK", T("hint_open")}, {"dpad", T("hint_move")}, {"BACK", T("hint_exit")}}
+    end
+    local bh = bottomBar(c, hints, os.date("%H:%M"))
+    local title = "MCPE LAUNCHER"
+    G.setFont(fLogo)
+    local tw = fLogo:getWidth(title)
+    local ty = S(12)
+    local tx = math.floor((W - tw) / 2)
+    local d = math.max(1, S(1))
+    LG.setColor(0.1, 0.1, 0.1, 1)
+    for k = 1, 4 do LG.print(title, tx + d, ty + k * d) end
+    LG.setColor(0.36, 0.36, 0.36, 1)
+    for k = 1, 2 do LG.print(title, tx, ty + k * d) end
+    LG.setColor(0.74, 0.74, 0.74, 1)
+    LG.print(title, tx, ty)
+    local tb = ty + fLogo:getHeight()
+    local fv = fontSz(math.max(10, math.floor(fLogo:getHeight() * 0.36)))
+    if c.portVersion ~= "" then
+        local sp = "v" .. c.portVersion
+        local k = 1 + 0.06 * math.abs(math.sin(love.timer.getTime() * 4))
+        G.setFont(fv)
+        G.setColor(1, 1, 0.25, 1)
+        G.print(sp, math.floor((W + tw) / 2 - fv:getWidth(sp) * 0.12), math.floor(tb + fv:getHeight() * 0.2), -0.22, k, k, fv:getWidth(sp) / 2, fv:getHeight() / 2)
+    end
+    local cw = math.min(W - 2 * S(16), S(440))
+    local cx = math.floor((W - cw) / 2)
+    local gap = S(6)
+    local bH = S(38)
+    local gridH = 2 * bH + gap
+    local areaTop = tb + math.max(S(22), math.floor(fv:getHeight() * 1.2))
+    local areaBot = H - bh - S(12)
+    local total = #c.versions
+    local rowH = S(38)
+    local sep = S(16)
+    local maxRows = math.max(1, math.floor((areaBot - areaTop - gridH - sep + gap) / (rowH + gap)))
+    local listH = total == 0 and (rowH + S(20)) or (math.min(total, maxRows) * (rowH + gap) - gap)
+    local top = areaTop + math.max(0, math.floor((areaBot - areaTop - listH - sep - gridH) / 2))
+    local gridTop = top + listH + sep
+    if total == 0 then
+        card(cx, top, cw, rowH + S(20), false)
+        G.setFont(fText)
+        col(C.text)
+        G.printf(T("no_versions"), cx, top + S(8), cw, "center")
+        G.setFont(fSmall)
+        col(C.dim)
+        G.printf(T("no_versions_sub"), cx + S(8), top + S(12) + fText:getHeight(), cw - S(16), "center")
+    else
+        local visible = maxRows
+        local sel = math.min(math.max(c.selMain, 1), total)
+        local off = c.scrollOffset(sel, total, visible)
+        for row = 1, math.min(visible, total) do
+            local i = row + off
+            local v = c.versions[i]
+            local y = top + (row - 1) * (rowH + gap)
+            local isSel = i == c.selMain and focusList
+            local armed = c.confirmDeleteVer == v
+            card(cx, y, cw, rowH, isSel or armed, armed and {0.32, 0.08, 0.08, 1} or nil, armed and C.red or (isSel and C.accent or nil))
+            local label = armed and T("again_delete") or v
+            G.setFont(fText)
+            col(armed and C.red or (isSel and C.accent or C.text))
+            G.print(c.fitText(fText, label, cw - S(150)), math.floor(cx + (cw - math.min(fText:getWidth(label), cw - S(150))) / 2), math.floor(y + (rowH - fText:getHeight()) / 2))
+            if isSel and not armed then
+                local ps = rowH - S(12)
+                local pl = T("play")
+                G.setFont(fSmall)
+                local pw = ps + fSmall:getWidth(pl) + S(8)
+                local px, py = cx + S(6), y + S(6)
+                col(C.play)
+                G.rectangle("fill", px, py, pw, ps)
+                col(C.playInk)
+                local r = ps * 0.26
+                G.polygon("fill", px + ps / 2 - r * 0.7, py + ps / 2 - r, px + ps / 2 - r * 0.7, py + ps / 2 + r, px + ps / 2 + r, py + ps / 2)
+                G.print(pl, math.floor(px + ps - S(2)), math.floor(py + (ps - fSmall:getHeight()) / 2))
+            end
+            local a = c.verArch[v]
+            if a then
+                G.setFont(fSmall)
+                local chw = S(6)
+                if a.a32 then chw = chw + fSmall:getWidth("ARM32") + S(18) end
+                if a.a64 then chw = chw + fSmall:getWidth("ARM64") + S(18) end
+                archChips(cx + cw - chw, math.floor(y + (rowH - fSmall:getHeight() - S(4)) / 2), a)
+            end
+        end
+        if total > visible then
+            G.setFont(fSmall)
+            col(C.dim)
+            local s = sel .. "/" .. total
+            G.print(s, cx + cw + S(6), gridTop - sep - fSmall:getHeight())
+        end
+    end
+    local bw = math.floor((cw - gap) / 2)
+    for a = 1, 4 do
+        local t = ACT[a]
+        local bx = cx + ((a - 1) % 2) * (bw + gap)
+        local by = gridTop + math.floor((a - 1) / 2) * (bH + gap)
+        local isSel = (not focusList) and c.selMain == total + a
+        peButton(c, bx, by, bw, bH, isSel, T(t.tk), t.icon, t.col)
+    end
+end
+
 local function drawMain(c)
+    if PE then return drawMainPE(c) end
     local th = topBar(c, "MCPE Launcher")
     local focusList = c.focusCol == "list" and #c.versions > 0
     local stacked = M.stacked()
@@ -332,9 +540,9 @@ local function drawMain(c)
                 pillW = tw + S(40)
                 local ph = S(28)
                 local px, py = lx + leftW - pillW - S(12), y + math.floor((cardH - ph) / 2)
-                col(C.accent)
+                col(C.play)
                 G.rectangle("fill", px, py, pillW, ph, S(6), S(6))
-                G.setColor(0.05, 0.12, 0.06, 1)
+                col(C.playInk)
                 local tr = S(6)
                 local tcx, tcy = px + S(14), py + ph / 2
                 G.polygon("fill", tcx - tr * 0.6, tcy - tr, tcx - tr * 0.6, tcy + tr, tcx + tr * 0.8, tcy)
@@ -373,7 +581,7 @@ local function drawApk(c)
     local th = topBar(c, T("setup_apk"))
     local hints = c.confirmDelete and {{"X", T("hint_delete")}, {"BACK", T("hint_cancel")}} or {{"OK", T("hint_install")}, {"X", T("hint_delete")}, {"BACK", T("hint_back")}}
     local bh = bottomBar(c, hints)
-    local pad, gap = S(16), S(8)
+    local pad, gap = sidePad(), S(8)
     local top = th + S(12)
     local bottom = H - bh - S(10)
     local w = W - 2 * pad
@@ -442,7 +650,7 @@ end
 local function drawArch(c)
     local th = topBar(c, T("arch_title"))
     local bh = bottomBar(c, {{"OK", T("hint_confirm")}, {"BACK", T("hint_back")}})
-    local pad, gap = S(16), S(8)
+    local pad, gap = sidePad(), S(8)
     local top = th + S(12)
     local w = W - 2 * pad
     local ly = top + section(pad, top, w, T("sec_both"))
@@ -470,12 +678,73 @@ local function drawArch(c)
     end
 end
 
-local function drawSettings(c)
+local function drawSettingsPE(c)
     local th = topBar(c, T("settings"))
     local cur = c.settingItems[c.selSet]
     local okHint = (cur and cur.key == "skin") and T("hint_open") or T("hint_next")
     local bh = bottomBar(c, {{"dpad", T("hint_change")}, {"OK", okHint}, {"BACK", T("hint_back")}})
-    local pad, gap = S(16), S(6)
+    local items = c.settingItems
+    local rows = math.ceil(#items / 2)
+    local availW = W - 2 * S(16)
+    local availH = (H - bh - th - S(16)) * 0.94
+    local need = rows * S(36) + (rows - 1) * S(6) + S(10) + fSmall:getHeight() * 2 + S(8)
+    local k = math.max(0.6, math.min(availW / S(520), availH / need, 1.7))
+    local fT = fontSz(math.max(12, math.floor(math.max(12, S(15)) * k)))
+    local fS = fontSz(math.max(10, math.floor(math.max(10, S(12)) * k)))
+    local gap = math.max(2, math.floor(S(6) * k))
+    local cw = math.floor(S(520) * k)
+    local cx = math.floor((W - cw) / 2)
+    local bw = math.floor((cw - gap) / 2)
+    local rowH = math.floor(S(36) * k)
+    local descH = fS:getHeight() * 2 + math.floor(S(8) * k)
+    local top = th + S(8)
+    local bottom = H - bh - S(8) - descH
+    local visRows = math.max(1, math.floor((bottom - top + gap) / (rowH + gap)))
+    local selRow = math.ceil(c.selSet / 2)
+    local off = c.scrollOffset(selRow, rows, visRows)
+    local used = math.min(visRows, rows) * (rowH + gap) - gap
+    local sp = math.floor(S(10) * k)
+    top = top + math.max(0, math.floor((bottom + descH - top - used - sp) / 2))
+    local descY = top + used + sp
+    for r = 1, math.min(visRows, rows) do
+        for kk = 1, 2 do
+            local i = (r + off - 1) * 2 + kk
+            local it = items[i]
+            if it then
+                local x = cx + (kk - 1) * (bw + gap)
+                if i == #items and kk == 1 then x = cx + math.floor((cw - bw) / 2) end
+                local y = top + (r - 1) * (rowH + gap)
+                local isSel = i == c.selSet
+                card(x, y, bw, rowH, isSel, nil, isSel and C.accent or nil)
+                local val = c.itemValueName(it)
+                if isSel and it.available then val = "< " .. val .. " >" end
+                G.setFont(fT)
+                local s = c.fitText(fT, it.label .. ": " .. val, bw - S(16))
+                col(it.available and (isSel and C.accent or C.text) or C.faint)
+                G.print(s, math.floor(x + (bw - fT:getWidth(s)) / 2), math.floor(y + (rowH - fT:getHeight()) / 2))
+            end
+        end
+    end
+    if rows > visRows then
+        G.setFont(fS)
+        col(C.dim)
+        G.print(selRow .. "/" .. rows, cx + cw + S(6), top)
+    end
+    local it = items[c.selSet]
+    if it then
+        G.setFont(fS)
+        col(C.dim)
+        G.printf(it.available and it.desc or (it.udesc or T("not_avail")), cx, descY, cw, "center")
+    end
+end
+
+local function drawSettings(c)
+    if PE then return drawSettingsPE(c) end
+    local th = topBar(c, T("settings"))
+    local cur = c.settingItems[c.selSet]
+    local okHint = (cur and cur.key == "skin") and T("hint_open") or T("hint_next")
+    local bh = bottomBar(c, {{"dpad", T("hint_change")}, {"OK", okHint}, {"BACK", T("hint_back")}})
+    local pad, gap = sidePad(), S(6)
     local top = th + S(12)
     local bottom = H - bh - S(10)
     local w = W - 2 * pad

@@ -194,7 +194,7 @@ local function buildSettingItems()
         end
     end
     settingItems = {
-        {key="theme", label=T("lbl_theme"), values={"classic","modern"}, names={T("v_classic"),T("v_modern")}, def="classic",
+        {key="theme", label=T("lbl_theme"), values={"classic","modern","java"}, names={T("v_classic"),T("v_modern"),T("v_java")}, def="classic",
          desc=T("d_theme")},
         {key="language", label=T("lbl_language"), values=Lang.codes, names=Lang.names, def="en",
          desc=T("d_language")},
@@ -246,7 +246,8 @@ local function changeSetting(dir)
 end
 
 local function isModern()
-    return getSetting("theme", "classic") == "modern"
+    local t = getSetting("theme", "classic")
+    return t == "modern" or t == "java"
 end
 
 local function scanVersions()
@@ -706,6 +707,7 @@ end
 
 local function drawTheme()
     if Modern and isModern() then
+        if Modern.setStyle then Modern.setStyle(getSetting("theme", "classic")) end
         local ok = pcall(Modern.draw, ctx())
         if ok then return end
         love.graphics.origin()
